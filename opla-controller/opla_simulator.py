@@ -25,6 +25,7 @@ if not PASSWORD:
 
 STATUS_TOPIC = "sauna/status"
 PREFIX = "sauna/profiles/"
+RANTA_PROFILE_LIST = "sauna/ranta/profiles/list"
 CONTROL = "sauna/control/"
 events = SimpleQueue()
 
@@ -76,7 +77,7 @@ def on_connect(client, userdata, flags, reason_code, properties):
     if reason_code == 0:
         connected = True
         events.put(("control_reset", {}))
-        client.subscribe([(STATUS_TOPIC, 0), (PREFIX + "list", 1), (PREFIX + "result", 1), (CONTROL + "state", 1), (CONTROL + "result", 1)])
+        client.subscribe([(STATUS_TOPIC, 0), (PREFIX + "list", 1), (RANTA_PROFILE_LIST, 1), (PREFIX + "result", 1), (CONTROL + "state", 1), (CONTROL + "result", 1)])
         client.publish(CONTROL + "request", "{}", qos=1)
         client.publish(PREFIX + "request", "{}")
     else:
@@ -99,6 +100,8 @@ def on_message(client, userdata, message):
 
         if message.topic == PREFIX + "list" and isinstance(data, list):
             events.put(("list", data))
+        elif message.topic == RANTA_PROFILE_LIST and isinstance(data, list):
+            events.put(("ranta_list", data))
         elif message.topic == PREFIX + "result" and isinstance(data, dict):
             events.put(("result", data))
         elif message.topic == CONTROL + "state" and isinstance(data, dict):
@@ -117,6 +120,7 @@ def on_message(client, userdata, message):
 # Profiles received from MQTT
 
 profiles = []
+profile_lists = {"koti": [], "ranta": []}
 
 
 # OPLA navigation
@@ -141,6 +145,8 @@ class OplaController:
         self.selected_profile = 0
         self.pending = None
         self.loaded = False
+        self.profile_sauna = "koti"
+        self.loaded_saunas = set()
         self.last_request = 0
 
         self.draft = None
@@ -197,8 +203,11 @@ class OplaController:
                 "Rantasauna"
             ]
 
+        if self.page == "profile_sauna":
+            return ["Kotisauna", "Rantasauna"]
+
         if self.page == "profiles":
-            return [p["name"] + (" [ACTIVE]" if p["active"] else "") for p in profiles] + [
+            return [p["name"] + (" *" if p["active"] else "") for p in profiles] + [
                 "Add profile"
             ]
 
@@ -223,7 +232,11 @@ class OplaController:
                     curses.A_REVERSE
                 )
             else:
-                self.write(start_row + index - offset, "  " + item)
+                color = 0
+                if self.page == "profiles" and index < len(profiles):
+                    if profiles[index]["active"]:
+                        color = curses.color_pair(1)
+                self.write(start_row + index - offset, "  " + item, color)
 
     def readiness_display(self, status):
         if not connected:
@@ -266,7 +279,66 @@ class OplaController:
         message, led, color = self.readiness_display(status)
         self.write(14, message, curses.color_pair(color))
         self.write(15, "LED: " + led, curses.color_pair(color))
+        loyly_state = "unknown"
+
+        if (
+            fresh
+            and self.control_available()
+            and status.get("state") != "error"
+            and status.get("sauna_on") is self.sauna_on
+        ):
+            loyly_state = (
+                status.get("loyly_status", "unknown")
+                if self.sauna_on
+                else "disabled"
+            )
+
+        loyly_label, loyly_color = {
+            "disabled": ("OFF", 0),
+            "waiting_for_temperature": ("Waiting", 2),
+            "standby": ("Standby", 1),
+            "cooldown": ("Cooldown", 2),
+            "added": ("Added", 1),
+        }.get(loyly_state, ("Unavailable", 0))
+
+        self.write(
+            16,
+            "Loyly: " + loyly_label,
+            curses.color_pair(loyly_color)
+        )
+
         self.write(17, "Press OK to open menu")
+
+
+    def draw_ranta_readiness(self, readiness):
+        readiness = readiness or {}
+
+        target_temp = readiness.get("target_temperature")
+        target_humidity = readiness.get("target_humidity")
+
+        if target_temp is not None and target_humidity is not None:
+            self.write(
+                9,
+                f"Target: {target_temp:g} C / {target_humidity:g} %"
+            )
+        else:
+            self.write(9, "Target: --")
+
+        state = readiness.get("state")
+
+        message, color = {
+            "ready": ("SAUNA READY", 1),
+            "not_ready": ("NOT READY", 2),
+            "no_profile": ("NO ACTIVE PROFILE", 0),
+            "unknown": ("DATA UNAVAILABLE", 3),
+            "error": ("PROFILE SERVICE ERROR", 3),
+        }.get(state, ("DATA UNAVAILABLE", 3))
+
+        self.write(
+            10,
+            message,
+            curses.color_pair(color)
+        )
 
     def draw_ranta(self):
         self.write(4, "RANTASAUNA", curses.A_BOLD)
@@ -288,9 +360,11 @@ class OplaController:
         self.write(7, f"Lämpötila: {reading.get('temperature', '-')} C")
         self.write(8, f"Ilmankosteus: {reading.get('humidity', '-')} %")
 
+        self.draw_ranta_readiness(reading.get("readiness"))
+
         protection = reading.get("frost_protection") or {}
         if protection.get("state") != "automatic":
-            self.write(10, "Mittaus ei ole ajan tasalla",
+            self.write(11, "Mittaus ei ole ajan tasalla",
                        curses.color_pair(3))
             self.write(12, "Putkilämmitin: ei tiedossa")
             self.write(13, "Pakkashälytys: ei tiedossa")
@@ -512,8 +586,13 @@ class OplaController:
         elif self.page == "ranta":
             self.draw_ranta()
 
+        elif self.page == "profile_sauna":
+            self.write(4, "SELECT SAUNA")
+            self.draw_menu(self.menu_items(), 6)
+
         elif self.page == "profiles":
-            self.write(4, "PROFILES - DATABASE" if self.loaded else "WAITING FOR PROFILES")
+            heading = "KOTI PROFILES" if self.profile_sauna == "koti" else "RANTA PROFILES"
+            self.write(4, heading if self.loaded else "WAITING FOR PROFILES")
             self.draw_menu(self.menu_items(), 6)
 
         elif self.page == "profile_options":
@@ -556,10 +635,11 @@ class OplaController:
 
         if adding:
             number = 1
-            names = {p["name"] for p in profiles}
-            while f"User {number}" in names:
+            prefix = "Koti" if self.profile_sauna == "koti" else "Ranta"
+            names = {p["name"] for items in profile_lists.values() for p in items}
+            while f"{prefix} {number}" in names:
                 number += 1
-            self.draft = {"name": f"User {number}",
+            self.draft = {"name": f"{prefix} {number}",
                           "target_temperature": 80,
                           "target_humidity": 45}
         else:
@@ -628,7 +708,8 @@ class OplaController:
             self.notification = "Profile service unavailable"
             return
         request_id = uuid.uuid4().hex
-        payload = dict(data, request_id=request_id)
+        payload = dict(data, request_id=request_id,
+                       sauna_id=self.profile_sauna)
         result = client.publish(PREFIX + action, json.dumps(payload), qos=1)
         if result.rc != mqtt.MQTT_ERR_SUCCESS:
             self.notification = "Could not send request"
@@ -655,6 +736,8 @@ class OplaController:
                 self.weather_last_update = time.monotonic()
                 continue
             if kind == "control_reset":
+                self.loaded_saunas.clear()
+                self.loaded = False
                 self.sauna_on = None
                 self.last_control_state = 0
             elif kind == "control_state":
@@ -668,7 +751,12 @@ class OplaController:
                         self.home()
                     self.notification = data.get("message", "Unknown result")
                     client.publish(CONTROL + "request", "{}", qos=1)
-            elif kind == "list":
+            elif kind in ("list", "ranta_list"):
+                sauna_id = "koti" if kind == "list" else "ranta"
+                profile_lists[sauna_id] = data
+                self.loaded_saunas.add(sauna_id)
+                if sauna_id != self.profile_sauna:
+                    continue
                 old_id = (profiles[self.selected]["id"]
                           if self.page == "profiles" and self.selected < len(profiles) else None)
                 profiles = data
@@ -686,6 +774,7 @@ class OplaController:
                 self.notification = data.get("message", "Unknown result")
                 client.publish(PREFIX + "request", "{}")
         if not connected:
+            self.loaded_saunas.clear()
             self.loaded = False
         now = time.monotonic()
         if connected and now - self.last_request >= 5:
@@ -704,6 +793,7 @@ class OplaController:
                 client.publish(PREFIX + "request", "{}")
 
     def confirm(self):
+        global profiles
 
         if self.page == "home":
             self.open_page("menu")
@@ -714,13 +804,22 @@ class OplaController:
                 self.send_control()
 
             elif self.selected == 1:
-                self.open_page("profiles")
+                self.open_page("profile_sauna")
 
             elif self.selected == 2:
                 self.open_page("notifications")
 
             elif self.selected == 3:
                 self.open_page("ranta")
+
+        elif self.page == "profile_sauna":
+            self.profile_sauna = "koti" if self.selected == 0 else "ranta"
+            profiles = profile_lists[self.profile_sauna]
+            self.loaded = self.profile_sauna in self.loaded_saunas
+            self.selected_profile = 0
+            self.open_page("profiles")
+            if connected:
+                client.publish(PREFIX + "request", "{}", qos=1)
 
         elif self.page == "profiles":
 

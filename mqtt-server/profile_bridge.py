@@ -19,7 +19,9 @@ USERNAME = os.getenv("MQTT_USERNAME", "mqttuser")
 PASSWORD = os.getenv("MQTT_PASSWORD")
 
 if not PASSWORD:
-    raise SystemExit("MQTT_PASSWORD puuttuu. Lataa paikallinen .env ennen käynnistystä.")
+    raise SystemExit(
+        "MQTT_PASSWORD puuttuu. Lataa paikallinen .env ennen käynnistystä."
+    )
 
 API_URL = "http://127.0.0.1:3000/api/profiles"
 STATE_API_URL = "http://127.0.0.1:3000/api/sauna/state"
@@ -27,6 +29,7 @@ STATE_API_URL = "http://127.0.0.1:3000/api/sauna/state"
 # Profile topics
 TOPIC_REQUEST = "sauna/profiles/request"
 TOPIC_LIST = "sauna/profiles/list"
+TOPIC_RANTA_LIST = "sauna/ranta/profiles/list"
 TOPIC_ACTIVATE = "sauna/profiles/activate"
 TOPIC_CREATE = "sauna/profiles/create"
 TOPIC_UPDATE = "sauna/profiles/update"
@@ -96,31 +99,39 @@ def api_request(
 # PUBLISH PROFILES
 # =============================
 
-last_profiles = None
+last_profiles = {}
 
 
 def publish_profiles(client, force=False):
 
-    global last_profiles
-
     with sync_lock:
 
-        profiles = api_request()
+        for sauna_id, topic in (
+            ("koti", TOPIC_LIST),
+            ("ranta", TOPIC_RANTA_LIST)
+        ):
 
-        if force or profiles != last_profiles:
-
-            info = client.publish(
-                TOPIC_LIST,
-                json.dumps(profiles),
-                qos=1
+            profiles = api_request(
+                endpoint=f"?sauna={sauna_id}"
             )
 
-            if info.rc != mqtt.MQTT_ERR_SUCCESS:
-                raise RuntimeError("Profile publish failed")
+            if force or profiles != last_profiles.get(sauna_id):
 
-            last_profiles = profiles
+                info = client.publish(
+                    topic,
+                    json.dumps(profiles),
+                    qos=1
+                )
 
-            print(f"Published {len(profiles)} profiles")
+                if info.rc != mqtt.MQTT_ERR_SUCCESS:
+                    raise RuntimeError("Profile publish failed")
+
+                last_profiles[sauna_id] = profiles
+
+                print(
+                    f"Published {len(profiles)} "
+                    f"profiles for {sauna_id}"
+                )
 
 
 # =============================
@@ -198,7 +209,9 @@ def on_connect(
 
     if reason_code == 0:
 
-        print("Profile and sauna control bridge connected to MQTT")
+        print(
+            "Profile and sauna control bridge connected to MQTT"
+        )
 
         client.subscribe([
             (TOPIC_REQUEST, 1),
@@ -222,6 +235,17 @@ def on_connect(
 
     else:
         print(f"Connection failed: {reason_code}")
+
+
+def on_disconnect(
+    client, userdata, flags, reason_code, properties
+):
+
+    if reason_code != 0:
+        print(
+            "MQTT offline - waiting to reconnect...",
+            flush=True
+        )
 
 
 # =============================
@@ -341,7 +365,15 @@ def on_message(client, userdata, message):
 
         request_id = data.get("request_id")
 
-        # Request all profiles
+        # Default to Kotisauna for older clients
+        sauna_id = data.get("sauna_id", "koti")
+
+        if sauna_id not in ("koti", "ranta"):
+            raise ValueError("Invalid sauna")
+
+        sauna_query = f"?sauna={sauna_id}"
+
+        # Request profiles
         if message.topic == TOPIC_REQUEST:
 
             publish_profiles(client, force=True)
@@ -354,7 +386,7 @@ def on_message(client, userdata, message):
 
             result = api_request(
                 "PUT",
-                f"/{profile_id}/activate"
+                f"/{profile_id}/activate{sauna_query}"
             )
 
         # Create profile
@@ -362,6 +394,7 @@ def on_message(client, userdata, message):
 
             result = api_request(
                 "POST",
+                endpoint=sauna_query,
                 data=data
             )
 
@@ -372,7 +405,7 @@ def on_message(client, userdata, message):
 
             result = api_request(
                 "PUT",
-                f"/{profile_id}",
+                f"/{profile_id}{sauna_query}",
                 data=data
             )
 
@@ -383,7 +416,7 @@ def on_message(client, userdata, message):
 
             result = api_request(
                 "DELETE",
-                f"/{profile_id}"
+                f"/{profile_id}{sauna_query}"
             )
 
         else:
@@ -427,6 +460,7 @@ client = mqtt.Client(
 client.username_pw_set(USERNAME, PASSWORD)
 
 client.on_connect = on_connect
+client.on_disconnect = on_disconnect
 client.on_message = on_message
 
 client.reconnect_delay_set(

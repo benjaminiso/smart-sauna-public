@@ -17,6 +17,9 @@ const client = mqtt.connect(`mqtt://${host}:${port}`, {
   username,
   password,
 });
+client.on("offline", () => {
+    console.log("MQTT offline - waiting to reconnect...");
+});
 
 client.on("connect", () => {
     console.log("Web server connected to MQTT!");

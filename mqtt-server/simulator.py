@@ -2,9 +2,9 @@
 import time
 import json
 import threading
+import os
 
 import paho.mqtt.client as mqtt
-import os
 
 
 # =============================
@@ -17,7 +17,10 @@ USERNAME = os.getenv("MQTT_USERNAME", "mqttuser")
 PASSWORD = os.getenv("MQTT_PASSWORD")
 
 if not PASSWORD:
-    raise SystemExit("MQTT_PASSWORD puuttuu. Lataa paikallinen .env ennen käynnistystä.")
+    raise SystemExit(
+        "MQTT_PASSWORD puuttuu. "
+        "Lataa paikallinen .env ennen käynnistystä."
+    )
 
 TOPIC = "sauna/sensors"
 
@@ -42,6 +45,20 @@ HUMIDITY_RATE = 0.5
 UPDATE_INTERVAL = 3
 REQUEST_INTERVAL = 5
 STATE_TIMEOUT = 15
+
+
+# =============================
+# AUTOMATIC LOYLY SETTINGS
+# =============================
+
+TEMP_TOLERANCE = 2.0
+HUMIDITY_TOLERANCE = 5.0
+
+LOYLY_AMOUNT = 5.0
+LOYLY_COOLDOWN = 15
+HUMIDITY_LOSS = 0.5
+
+last_loyly = float("-inf")
 
 
 # =============================
@@ -142,7 +159,6 @@ def on_message(client, userdata, message):
             message.payload.decode("utf-8")
         )
 
-        # Wait for fresh backend information
         if message.retain:
             return
 
@@ -220,6 +236,7 @@ client.connect(BROKER, PORT, 60)
 client.loop_start()
 
 print("Smart Sauna Simulator started!")
+print("Automatic loyly simulation enabled!")
 print("Waiting for sauna state and active profile...")
 
 last_request = time.monotonic()
@@ -270,6 +287,10 @@ try:
 
         simulation_status = "COOLING / OFF"
 
+        heating_enabled = False
+        loyly_added = False
+        loyly_status = "disabled"
+
         if not mqtt_connected:
 
             simulation_status = "MQTT OFFLINE"
@@ -306,6 +327,8 @@ try:
                     ):
                         raise ValueError("Invalid targets")
 
+                    heating_enabled = True
+
                     simulation_status = "ON / " + str(
                         profile.get("name", "Unknown")
                     )
@@ -317,7 +340,10 @@ try:
 
                     simulation_status = "INVALID PROFILE"
 
-        # Adjust temperature
+        # =============================
+        # TEMPERATURE SIMULATION
+        # =============================
+
         rate = (
             HEATING_RATE
             if temperature < target_temperature
@@ -330,18 +356,83 @@ try:
             rate
         )
 
-        # Adjust humidity
-        humidity = move_towards(
-            humidity,
-            target_humidity,
-            HUMIDITY_RATE
-        )
+        # =============================
+        # AUTOMATIC LOYLY SIMULATION
+        # =============================
 
-        # Preserve existing sensor data format
+        if heating_enabled:
+
+            # Simulate gradual humidity loss
+            humidity = max(
+                0.0,
+                humidity - HUMIDITY_LOSS
+            )
+
+            temperature_ready = (
+                abs(temperature - target_temperature)
+                <= TEMP_TOLERANCE
+            )
+
+            humidity_too_low = (
+                humidity <
+                target_humidity - HUMIDITY_TOLERANCE
+            )
+
+            cooldown_finished = (
+                now - last_loyly >= LOYLY_COOLDOWN
+            )
+
+            if not temperature_ready:
+
+                loyly_status = "waiting_for_temperature"
+
+            elif not humidity_too_low:
+
+                loyly_status = "standby"
+
+            elif not cooldown_finished:
+
+                loyly_status = "cooldown"
+
+            else:
+
+                previous_humidity = humidity
+
+                humidity = min(
+                    humidity + LOYLY_AMOUNT,
+                    target_humidity,
+                    100.0
+                )
+
+                last_loyly = now
+                loyly_added = True
+                loyly_status = "added"
+
+                print(
+                    "[AUTOMATIC LOYLY] "
+                    f"Humidity: {previous_humidity:.1f}% "
+                    f"-> {humidity:.1f}%"
+                )
+
+        else:
+
+            # Return towards room humidity when OFF
+            humidity = move_towards(
+                humidity,
+                ROOM_HUMIDITY,
+                HUMIDITY_RATE
+            )
+
+        # =============================
+        # PUBLISH SENSOR DATA
+        # =============================
+
         data = {
             "temperature": round(temperature, 1),
             "humidity": round(humidity, 1),
-            "mode": "simulation"
+            "mode": "simulation",
+            "loyly_added": loyly_added,
+            "loyly_status": loyly_status
         }
 
         if mqtt_connected:
@@ -357,7 +448,8 @@ try:
                 f"Temperature: {temperature:.1f} C | "
                 f"Humidity: {humidity:.1f}% | "
                 f"Target: {target_temperature:.1f} C / "
-                f"{target_humidity:.1f}%"
+                f"{target_humidity:.1f}% | "
+                f"Loyly: {loyly_status}"
             )
 
         else:

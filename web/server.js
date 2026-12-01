@@ -50,6 +50,73 @@ function initializeSaunaState(callback) {
     );
 }
 
+
+// =============================
+// PROFILE DATABASE INITIALIZATION
+// =============================
+
+function initializeProfiles(callback) {
+    db.run(
+        `CREATE TABLE IF NOT EXISTS profiles (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL UNIQUE,
+            target_temperature REAL NOT NULL,
+            target_humidity REAL NOT NULL,
+            active INTEGER NOT NULL DEFAULT 0,
+            sauna_id TEXT NOT NULL DEFAULT 'koti'
+                CHECK (sauna_id IN ('koti', 'ranta'))
+        )`,
+        (err) => {
+            if (err) {
+                return callback(err);
+            }
+
+            db.all(
+                "PRAGMA table_info(profiles)",
+                (err, columns) => {
+                    if (err) {
+                        return callback(err);
+                    }
+
+                    const hasSaunaId = columns.some(
+                        column => column.name === "sauna_id"
+                    );
+
+                    if (hasSaunaId) {
+                        console.log(
+                            "Profile database schema is up to date."
+                        );
+
+                        return callback(null);
+                    }
+
+                    console.log(
+                        "Upgrading profile database..."
+                    );
+
+                    db.run(
+                        `ALTER TABLE profiles
+                         ADD COLUMN sauna_id TEXT
+                         NOT NULL DEFAULT 'koti'
+                         CHECK (sauna_id IN ('koti', 'ranta'))`,
+                        (err) => {
+                            if (err) {
+                                return callback(err);
+                            }
+
+                            console.log(
+                                "Profile database upgraded successfully!"
+                            );
+
+                            callback(null);
+                        }
+                    );
+                }
+            );
+        }
+    );
+}
+
 // Middleware
 app.use(express.json());
 
@@ -175,6 +242,78 @@ function getRantaFrostProtection(reading) {
 
 
 
+
+// =============================
+// RANTASAUNA READINESS
+// =============================
+
+function getRantaReadiness(reading, profile) {
+    const TEMP_TOLERANCE = 2;
+    const HUMIDITY_TOLERANCE = 5;
+
+    const savedAt = typeof reading.timestamp === "string"
+        ? Date.parse(reading.timestamp.replace(" ", "T") + "Z")
+        : NaN;
+
+    const fresh =
+        Number.isFinite(reading.temperature) &&
+        Number.isFinite(reading.humidity) &&
+        Number.isFinite(savedAt) &&
+        Date.now() - savedAt <= 15000;
+
+    const status = {
+        sauna_id: "ranta",
+        profile: profile ? profile.name : null,
+        temperature: fresh ? reading.temperature : null,
+        humidity: fresh ? reading.humidity : null,
+        target_temperature: profile
+            ? profile.target_temperature : null,
+        target_humidity: profile
+            ? profile.target_humidity : null,
+        temperature_ready: false,
+        humidity_ready: false,
+        ready: false,
+        state: "unknown",
+        message: "Data unavailable"
+    };
+
+    if (!fresh) {
+        return status;
+    }
+
+    if (!profile) {
+        status.state = "no_profile";
+        status.message = "No active profile";
+        return status;
+    }
+
+    status.temperature_ready =
+        Math.abs(
+            reading.temperature -
+            profile.target_temperature
+        ) <= TEMP_TOLERANCE;
+
+    status.humidity_ready =
+        Math.abs(
+            reading.humidity -
+            profile.target_humidity
+        ) <= HUMIDITY_TOLERANCE;
+
+    status.ready =
+        status.temperature_ready &&
+        status.humidity_ready;
+
+    status.state = status.ready
+        ? "ready"
+        : "not_ready";
+
+    status.message = status.ready
+        ? "Sauna ready"
+        : "Sauna not ready";
+
+    return status;
+}
+
 app.get("/api/latest", (req, res) => {
   const saunaId = getMeasurementSauna(req);
   if (saunaId === null) {
@@ -189,10 +328,33 @@ app.get("/api/latest", (req, res) => {
         return res.status(500).json({ error: err.message });
       }
       if (saunaId === "ranta") {
-        return res.json({
-          ...(row || {}),
-          frost_protection: getRantaFrostProtection(row || {}),
-        });
+        return db.get(
+          "SELECT * FROM profiles WHERE active = 1 AND sauna_id = 'ranta'",
+          (profileErr, profile) => {
+            if (profileErr) {
+              console.error(profileErr.message);
+
+              return res.json({
+                ...(row || {}),
+                frost_protection: getRantaFrostProtection(row || {}),
+                readiness: {
+                  state: "error",
+                  ready: false,
+                  message: "Profile service unavailable"
+                }
+              });
+            }
+
+            return res.json({
+              ...(row || {}),
+              frost_protection: getRantaFrostProtection(row || {}),
+              readiness: getRantaReadiness(
+                row || {},
+                profile
+              )
+            });
+          }
+        );
       }
 
       res.json(row || {});
@@ -226,6 +388,18 @@ app.get("/api/measurements", (req, res) => {
 // =============================
 
 // Validate profile information
+
+function getProfileSauna(req) {
+    const saunaId = req.query.sauna ?? "koti";
+
+    if (saunaId === "koti" || saunaId === "ranta") {
+        return saunaId;
+    }
+
+    return null;
+}
+
+// Validate profile information
 function validProfile(data) {
     return (
         typeof data.name === "string" &&
@@ -239,15 +413,20 @@ function validProfile(data) {
     );
 }
 
-// Get all profiles
+// Get profiles for selected sauna
 app.get("/api/profiles", (req, res) => {
+    const saunaId = getProfileSauna(req);
+
+    if (!saunaId) {
+        return res.status(400).json({ error: "Invalid sauna" });
+    }
+
     db.all(
-        "SELECT * FROM profiles ORDER BY id",
+        "SELECT * FROM profiles WHERE sauna_id = ? ORDER BY id",
+        [saunaId],
         (err, rows) => {
             if (err) {
-                return res.status(500).json({
-                    error: err.message
-                });
+                return res.status(500).json({ error: err.message });
             }
 
             res.json(rows);
@@ -255,15 +434,20 @@ app.get("/api/profiles", (req, res) => {
     );
 });
 
-// Get active profile
+// Get active profile for selected sauna
 app.get("/api/profiles/active", (req, res) => {
+    const saunaId = getProfileSauna(req);
+
+    if (!saunaId) {
+        return res.status(400).json({ error: "Invalid sauna" });
+    }
+
     db.get(
-        "SELECT * FROM profiles WHERE active = 1",
+        "SELECT * FROM profiles WHERE active = 1 AND sauna_id = ?",
+        [saunaId],
         (err, row) => {
             if (err) {
-                return res.status(500).json({
-                    error: err.message
-                });
+                return res.status(500).json({ error: err.message });
             }
 
             res.json(row || {});
@@ -273,10 +457,11 @@ app.get("/api/profiles/active", (req, res) => {
 
 // Create new profile
 app.post("/api/profiles", (req, res) => {
+    const saunaId = getProfileSauna(req);
 
-    if (!validProfile(req.body)) {
+    if (!saunaId || !validProfile(req.body)) {
         return res.status(400).json({
-            error: "Invalid profile information"
+            error: "Invalid sauna or profile information"
         });
     }
 
@@ -288,20 +473,17 @@ app.post("/api/profiles", (req, res) => {
 
     db.run(
         `INSERT INTO profiles
-        (name, target_temperature, target_humidity, active)
-        VALUES (?, ?, ?, 0)`,
-
+        (name, target_temperature, target_humidity, active, sauna_id)
+        VALUES (?, ?, ?, 0, ?)`,
         [
             name.trim(),
             target_temperature,
-            target_humidity
+            target_humidity,
+            saunaId
         ],
-
         function (err) {
             if (err) {
-                return res.status(400).json({
-                    error: err.message
-                });
+                return res.status(400).json({ error: err.message });
             }
 
             res.status(201).json({
@@ -314,10 +496,11 @@ app.post("/api/profiles", (req, res) => {
 
 // Update existing profile
 app.put("/api/profiles/:id", (req, res) => {
+    const saunaId = getProfileSauna(req);
 
-    if (!validProfile(req.body)) {
+    if (!saunaId || !validProfile(req.body)) {
         return res.status(400).json({
-            error: "Invalid profile information"
+            error: "Invalid sauna or profile information"
         });
     }
 
@@ -332,20 +515,17 @@ app.put("/api/profiles/:id", (req, res) => {
          SET name = ?,
              target_temperature = ?,
              target_humidity = ?
-         WHERE id = ?`,
-
+         WHERE id = ? AND sauna_id = ?`,
         [
             name.trim(),
             target_temperature,
             target_humidity,
-            req.params.id
+            req.params.id,
+            saunaId
         ],
-
         function (err) {
             if (err) {
-                return res.status(400).json({
-                    error: err.message
-                });
+                return res.status(400).json({ error: err.message });
             }
 
             if (this.changes === 0) {
@@ -354,30 +534,36 @@ app.put("/api/profiles/:id", (req, res) => {
                 });
             }
 
-            res.json({
-                message: "Profile updated"
-            });
+            res.json({ message: "Profile updated" });
         }
     );
 });
 
-// Select active profile
+// Select active profile independently for each sauna
 app.put("/api/profiles/:id/activate", (req, res) => {
+    const saunaId = getProfileSauna(req);
+
+    if (!saunaId) {
+        return res.status(400).json({ error: "Invalid sauna" });
+    }
 
     db.run(
         `UPDATE profiles
          SET active = CASE WHEN id = ? THEN 1 ELSE 0 END
-         WHERE EXISTS (
-             SELECT 1 FROM profiles WHERE id = ?
+         WHERE sauna_id = ?
+         AND EXISTS (
+             SELECT 1 FROM profiles
+             WHERE id = ? AND sauna_id = ?
          )`,
-
-        [req.params.id, req.params.id],
-
+        [
+            req.params.id,
+            saunaId,
+            req.params.id,
+            saunaId
+        ],
         function (err) {
             if (err) {
-                return res.status(500).json({
-                    error: err.message
-                });
+                return res.status(500).json({ error: err.message });
             }
 
             if (this.changes === 0) {
@@ -386,25 +572,26 @@ app.put("/api/profiles/:id/activate", (req, res) => {
                 });
             }
 
-            res.json({
-                message: "Profile activated"
-            });
+            res.json({ message: "Profile activated" });
         }
     );
 });
 
 // Delete profile
 app.delete("/api/profiles/:id", (req, res) => {
+    const saunaId = getProfileSauna(req);
+
+    if (!saunaId) {
+        return res.status(400).json({ error: "Invalid sauna" });
+    }
 
     db.run(
-        "DELETE FROM profiles WHERE id = ? AND active = 0",
-        [req.params.id],
-
+        `DELETE FROM profiles
+         WHERE id = ? AND active = 0 AND sauna_id = ?`,
+        [req.params.id, saunaId],
         function (err) {
             if (err) {
-                return res.status(500).json({
-                    error: err.message
-                });
+                return res.status(500).json({ error: err.message });
             }
 
             if (this.changes === 0) {
@@ -413,12 +600,11 @@ app.delete("/api/profiles/:id", (req, res) => {
                 });
             }
 
-            res.json({
-                message: "Profile deleted"
-            });
+            res.json({ message: "Profile deleted" });
         }
     );
 });
+
 
 // Get live sauna readiness status
 app.get("/api/status", (req, res) => {
@@ -497,20 +683,32 @@ app.put("/api/sauna/state", (req, res) => {
 // START SERVER
 // =============================
 
-initializeSaunaState((err) => {
+initializeProfiles((err) => {
     if (err) {
         console.error(
-            "Failed to initialize sauna state:",
+            "Failed to initialize profiles:",
             err.message
         );
         process.exit(1);
     }
 
-    console.log("Sauna state initialized!");
+    console.log("Profiles initialized!");
 
-    app.listen(PORT, "0.0.0.0", () => {
-        console.log("Smart Sauna web server running!");
-        console.log(`Port: ${PORT}`);
-        void rantaWeather.startWeather();
+    initializeSaunaState((err) => {
+        if (err) {
+            console.error(
+                "Failed to initialize sauna state:",
+                err.message
+            );
+            process.exit(1);
+        }
+
+        console.log("Sauna state initialized!");
+
+        app.listen(PORT, "0.0.0.0", () => {
+            console.log("Smart Sauna web server running!");
+            console.log(`Port: ${PORT}`);
+            void rantaWeather.startWeather();
+        });
     });
 });

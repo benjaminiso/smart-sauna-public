@@ -54,7 +54,9 @@ def on_connect(client, userdata, flags, reason_code, properties):
         print("MQTT-yhteys muodostettu. Kuunnellaan molempia saunoja.")
     else:
         print(f"MQTT-yhteys epäonnistui: {reason_code}")
-
+def on_disconnect(client, userdata, flags, reason_code, properties):
+    if reason_code != 0:
+        print("MQTT offline - waiting to reconnect...", flush=True)
 
 def on_message(client, userdata, msg):
     sauna_id = SAUNA_BY_TOPIC.get(msg.topic)
@@ -98,6 +100,7 @@ def main():
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
     client.username_pw_set(USERNAME, PASSWORD)
     client.on_connect = on_connect
+    client.on_disconnect = on_disconnect
     client.on_message = on_message
     client.connect(BROKER, PORT, 60)
 

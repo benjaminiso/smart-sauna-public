@@ -1,6 +1,24 @@
 
 let selectedProfileId = null;
 let profiles = [];
+let selectedProfileSauna = "koti";
+
+function profileUrl(path = "") {
+    return "/api/profiles" + path +
+        "?sauna=" + selectedProfileSauna;
+}
+
+// Switch between sauna profiles
+function changeProfileSauna() {
+    selectedProfileSauna =
+        document.getElementById("profileSauna").value;
+
+    profiles = [];
+    document.getElementById("profileList").replaceChildren();
+
+    newProfile();
+    loadProfiles();
+}
 
 async function profileRequest(url, method = "GET", data) {
     const options = {
@@ -24,13 +42,26 @@ async function profileRequest(url, method = "GET", data) {
     return result;
 }
 
-// Load profiles from SQLite through the API
+// Load profiles for the selected sauna
 async function loadProfiles() {
+    const requestedSauna = selectedProfileSauna;
+
     try {
-        profiles = await profileRequest("/api/profiles");
+        const result = await profileRequest(profileUrl());
+
+        if (requestedSauna !== selectedProfileSauna) {
+            return;
+        }
+
+        profiles = result;
 
         const list = document.getElementById("profileList");
         list.replaceChildren();
+
+        if (profiles.length === 0) {
+            list.textContent = "No profiles for this sauna.";
+            return;
+        }
 
         profiles.forEach(profile => {
             const row = document.createElement("div");
@@ -89,6 +120,8 @@ function newProfile() {
 
 // Create or update a profile
 async function saveProfile() {
+    const requestedSauna = selectedProfileSauna;
+
     const name = document.getElementById("profileName");
     const temperature =
         document.getElementById("targetTemperature");
@@ -112,17 +145,19 @@ async function saveProfile() {
     try {
         if (selectedProfileId === null) {
             await profileRequest(
-                "/api/profiles", "POST", data
+                profileUrl(), "POST", data
             );
         } else {
             await profileRequest(
-                "/api/profiles/" + selectedProfileId,
+                profileUrl("/" + selectedProfileId),
                 "PUT", data
             );
         }
 
-        newProfile();
-        await loadProfiles();
+        if (requestedSauna === selectedProfileSauna) {
+            newProfile();
+            await loadProfiles();
+        }
 
         alert("Profile saved!");
 
@@ -135,7 +170,7 @@ async function saveProfile() {
 async function activateProfile(id) {
     try {
         await profileRequest(
-            "/api/profiles/" + id + "/activate",
+            profileUrl("/" + id + "/activate"),
             "PUT"
         );
 
@@ -148,6 +183,8 @@ async function activateProfile(id) {
 
 // Delete a profile
 async function deleteProfile() {
+    const requestedSauna = selectedProfileSauna;
+
     if (selectedProfileId === null) {
         alert("Select a profile to edit first.");
         return;
@@ -159,12 +196,14 @@ async function deleteProfile() {
 
     try {
         await profileRequest(
-            "/api/profiles/" + selectedProfileId,
+            profileUrl("/" + selectedProfileId),
             "DELETE"
         );
 
-        newProfile();
-        await loadProfiles();
+        if (requestedSauna === selectedProfileSauna) {
+            newProfile();
+            await loadProfiles();
+        }
 
     } catch (error) {
         alert(error.message);

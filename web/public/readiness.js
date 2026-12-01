@@ -7,7 +7,34 @@ async function loadReadiness() {
     const humidity = document.getElementById("readyHumidity");
     const connection = document.getElementById("readyConnection");
 
+    let loyly = document.getElementById("readyLoyly");
+
+    if (!loyly) {
+        loyly = document.createElement("p");
+        loyly.id = "readyLoyly";
+        humidity.insertAdjacentElement("afterend", loyly);
+    }
+
+    function showLoyly(state) {
+
+        const states = {
+            disabled: ["OFF", "lightgray"],
+            waiting_for_temperature: ["Waiting", "orange"],
+            standby: ["Standby", "lightgreen"],
+            cooldown: ["Cooldown", "orange"],
+            added: ["Added", "lightgreen"]
+        };
+
+        const [label, color] =
+            states[state] || ["Unavailable", "lightgray"];
+
+        loyly.textContent = "Automatic löyly: " + label;
+        loyly.style.color = color;
+    }
+
     function showOffline(text) {
+
+        showLoyly("unknown");
 
         message.textContent = text;
         message.style.color = "tomato";
@@ -58,6 +85,8 @@ async function loadReadiness() {
             "MQTT connected - " + (status.mode || "unknown");
 
         connection.style.color = "lightgreen";
+
+        showLoyly(status.loyly_status);
 
         profile.textContent =
             "Active profile: " +

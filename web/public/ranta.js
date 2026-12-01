@@ -47,6 +47,72 @@
     setStatusColor(element, color);
   }
 
+
+  // Display Rantasauna readiness
+
+  function showReadiness(readiness) {
+    const profile =
+      document.getElementById("rantaReadyProfile");
+
+    const targetTemperature =
+      document.getElementById("rantaTargetTemperature");
+
+    const targetHumidity =
+      document.getElementById("rantaTargetHumidity");
+
+    const message =
+      document.getElementById("rantaReadyMessage");
+
+    profile.textContent = readiness?.profile ?? "—";
+
+    targetTemperature.textContent =
+      Number.isFinite(readiness?.target_temperature)
+        ? numberFormat.format(
+            readiness.target_temperature
+          ) + " °C"
+        : "—";
+
+    targetHumidity.textContent =
+      Number.isFinite(readiness?.target_humidity)
+        ? numberFormat.format(
+            readiness.target_humidity
+          ) + " %"
+        : "—";
+
+    switch (readiness?.state) {
+      case "ready":
+        showValue(
+          message,
+          "● SAUNA VALMIS",
+          "success"
+        );
+        break;
+
+      case "not_ready":
+        showValue(
+          message,
+          "● EI VIELÄ VALMIS",
+          "warning"
+        );
+        break;
+
+      case "no_profile":
+        showValue(
+          message,
+          "● EI AKTIIVISTA PROFIILIA",
+          "inactive"
+        );
+        break;
+
+      default:
+        showValue(
+          message,
+          "● TIETOJA EI SAATAVILLA",
+          "error"
+        );
+    }
+  }
+
   // Enable and disable buttons based on server state
 
   function updateButtons() {
@@ -314,6 +380,8 @@
         showFrostProtection(reading.frost_protection);
       }
 
+      showReadiness(reading.readiness);
+
       if (reading.id == null) {
         temperature.textContent = "—";
         humidity.textContent = "—";
@@ -379,6 +447,8 @@
       if (!sendingCommand && version === commandVersion) {
         showFrostProtection(null);
       }
+
+      showReadiness(null);
 
       console.warn(
         "Rantasaunan mittaushaku epäonnistui:",

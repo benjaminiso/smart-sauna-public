@@ -41,7 +41,7 @@ def get_sauna_configuration():
         conn.execute("BEGIN")
 
         profile = conn.execute(
-            "SELECT * FROM profiles WHERE active = 1"
+            "SELECT * FROM profiles WHERE active = 1 AND sauna_id = 'koti'"
         ).fetchone()
 
         state = conn.execute(
@@ -68,6 +68,9 @@ def on_connect(client, userdata, flags,
 
         print("Connection failed:", reason_code)
 
+def on_disconnect(client, userdata, flags, reason_code, properties):
+    if reason_code != 0:
+        print("MQTT offline - waiting to reconnect...", flush=True)
 
 def on_message(client, userdata, msg):
 
@@ -152,6 +155,18 @@ def on_message(client, userdata, msg):
             "sauna_on": sauna_on,
             "state": state,
             "ready": ready,
+            "loyly_status": (
+                "unknown"
+                if sauna_on is None
+                else "disabled"
+                if sauna_on is False or profile is None
+                else data.get("loyly_status", "unknown")
+            ),
+            "loyly_added": (
+                sauna_on is True
+                and profile is not None
+                and data.get("loyly_added") is True
+            ),
             "mode": data.get("mode", "unknown"),
             "message": message
         }
@@ -195,6 +210,7 @@ client = mqtt.Client(
 client.username_pw_set(USERNAME, PASSWORD)
 
 client.on_connect = on_connect
+client.on_disconnect = on_disconnect
 client.on_message = on_message
 
 client.reconnect_delay_set(

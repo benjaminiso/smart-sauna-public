@@ -405,6 +405,34 @@
         <p id="rantaStatus" role="status">Odotetaan mittauksia.</p>
 <hr class="ranta-divider">
 
+
+<section aria-labelledby="rantaReadinessTitle">
+    <h3 id="rantaReadinessTitle">Saunan valmius</h3>
+
+    <dl>
+        <dt>Aktiivinen profiili</dt>
+        <dd id="rantaReadyProfile">—</dd>
+
+        <dt>Tavoitelämpötila</dt>
+        <dd id="rantaTargetTemperature"
+            style="color: orange;">—</dd>
+
+        <dt>Tavoitekosteus</dt>
+        <dd id="rantaTargetHumidity"
+            style="color: deepskyblue;">—</dd>
+    </dl>
+
+    <div class="ranta-heater-box">
+        <div id="rantaReadyMessage"
+             class="ranta-heater-value status-inactive"
+             role="status">
+            Odotetaan tietoja...
+        </div>
+    </div>
+</section>
+
+<hr class="ranta-divider">
+
 <h3>Putkien jäätymissuoja</h3>
 
 <div class="ranta-heater-box">
@@ -565,9 +593,17 @@
 
     <div class="profile-section">
 
-        <h2>Sauna user profiles</h2>
+       <h2>Sauna user profiles</h2>
 
-        <div id="profileList"></div>
+<label for="profileSauna">Select sauna</label>
+
+<select id="profileSauna" onchange="changeProfileSauna()"
+        style="padding: 8px; margin-bottom: 15px;">
+    <option value="koti">Kotisauna</option>
+    <option value="ranta">Rantasauna</option>
+</select>
+
+<div id="profileList"></div>
 
         <h3>Create or edit profile</h3>
 

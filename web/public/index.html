@@ -284,82 +284,84 @@
                 margin-bottom: 10px;
             }
         }
+
         /* Rantasauna status colors */
-.status-active {
-    color: #ffa500 !important;
-    font-weight: bold;
-}
+        .status-active {
+            color: #ffa500 !important;
+            font-weight: bold;
+        }
 
-.status-inactive {
-    color: #9ca3af !important;
-}
+        .status-inactive {
+            color: #9ca3af !important;
+        }
 
-.status-success {
-    color: #22c55e !important;
-    font-weight: bold;
-}
+        .status-success {
+            color: #22c55e !important;
+            font-weight: bold;
+        }
 
-.status-warning {
-    color: #ffa500 !important;
-    font-weight: bold;
-}
+        .status-warning {
+            color: #ffa500 !important;
+            font-weight: bold;
+        }
 
-.status-error {
-    color: #ef4444 !important;
-    font-weight: bold;
-}
-/* Rantasauna heating controls */
+        .status-error {
+            color: #ef4444 !important;
+            font-weight: bold;
+        }
 
-.ranta-divider {
-    border: 0;
-    border-top: 1px solid #444;
-    margin: 24px 0;
-}
+        /* Rantasauna heating controls */
 
-.ranta-heater-box {
-    background: #191919;
-    border: 1px solid #444;
-    border-radius: 10px;
-    padding: 18px;
-    margin-bottom: 20px;
-}
+        .ranta-divider {
+            border: 0;
+            border-top: 1px solid #444;
+            margin: 24px 0;
+        }
 
-.ranta-heater-value {
-    font-size: 1.8rem;
-    font-weight: bold;
-    margin: 10px 0;
-}
+        .ranta-heater-box {
+            background: #191919;
+            border: 1px solid #444;
+            border-radius: 10px;
+            padding: 18px;
+            margin-bottom: 20px;
+        }
 
-.ranta-muted {
-    color: #aaa;
-    font-size: 0.9rem;
-}
+        .ranta-heater-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+            margin: 10px 0;
+        }
 
-.ranta-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin: 15px 0;
-}
+        .ranta-muted {
+            color: #aaa;
+            font-size: 0.9rem;
+        }
 
-.ranta-buttons button:disabled {
-    background: #383838;
-    color: #888;
-    opacity: 1;
-    cursor: not-allowed;
-}
+        .ranta-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 15px 0;
+        }
 
-.ranta-warning {
-    color: #ffa500;
-    background: #302719;
-    border-left: 3px solid #ffa500;
-    padding: 12px;
-    border-radius: 5px;
-}
+        .ranta-buttons button:disabled {
+            background: #383838;
+            color: #888;
+            opacity: 1;
+            cursor: not-allowed;
+        }
 
-#rantaCommandStatus {
-    min-height: 20px;
-}
+        .ranta-warning {
+            color: #ffa500;
+            background: #302719;
+            border-left: 3px solid #ffa500;
+            padding: 12px;
+            border-radius: 5px;
+        }
+
+        #rantaCommandStatus {
+            min-height: 20px;
+        }
     </style>
 </head>
 
@@ -403,111 +405,105 @@
             <dd id="rantaTimestamp">—</dd>
         </dl>
         <p id="rantaStatus" role="status">Odotetaan mittauksia.</p>
-<hr class="ranta-divider">
+        <hr class="ranta-divider">
 
 
-<section aria-labelledby="rantaReadinessTitle">
-    <h3 id="rantaReadinessTitle">Saunan valmius</h3>
+        <section aria-labelledby="rantaReadinessTitle">
+            <h3 id="rantaReadinessTitle">Saunan valmius</h3>
 
-    <dl>
-        <dt>Aktiivinen profiili</dt>
-        <dd id="rantaReadyProfile">—</dd>
+            <dl>
+                <dt>Aktiivinen profiili</dt>
+                <dd id="rantaReadyProfile">—</dd>
 
-        <dt>Tavoitelämpötila</dt>
-        <dd id="rantaTargetTemperature"
-            style="color: orange;">—</dd>
+                <dt>Tavoitelämpötila</dt>
+                <dd id="rantaTargetTemperature" style="color: orange;">—</dd>
 
-        <dt>Tavoitekosteus</dt>
-        <dd id="rantaTargetHumidity"
-            style="color: deepskyblue;">—</dd>
-    </dl>
+                <dt>Tavoitekosteus</dt>
+                <dd id="rantaTargetHumidity" style="color: deepskyblue;">—</dd>
+            </dl>
 
-    <div class="ranta-heater-box">
-        <div id="rantaReadyMessage"
-             class="ranta-heater-value status-inactive"
-             role="status">
-            Odotetaan tietoja...
+            <div class="ranta-heater-box">
+                <div id="rantaReadyMessage" class="ranta-heater-value status-inactive" role="status">
+                    Odotetaan tietoja...
+                </div>
+            </div>
+        </section>
+
+        <hr class="ranta-divider">
+
+        <h3>Putkien jäätymissuoja</h3>
+
+        <div class="ranta-heater-box">
+            <span class="ranta-muted">
+                Putkilämmitin (simuloitu)
+            </span>
+
+            <div id="rantaHeater" class="ranta-heater-value">
+                —
+            </div>
+
+            <p id="rantaHeatingReason" class="ranta-muted">
+                Odotetaan tietoja.
+            </p>
         </div>
-    </div>
-</section>
 
-<hr class="ranta-divider">
+        <dl>
+            <dt>Pakkashälytys</dt>
+            <dd id="rantaFrostAlarm">—</dd>
+        </dl>
 
-<h3>Putkien jäätymissuoja</h3>
+        <hr class="ranta-divider">
 
-<div class="ranta-heater-box">
-    <span class="ranta-muted">
-        Putkilämmitin (simuloitu)
-    </span>
+        <h3>Automaattinen jäätymissuoja</h3>
 
-    <div id="rantaHeater" class="ranta-heater-value">
-        —
-    </div>
+        <dl>
+            <dt>Automatiikka</dt>
+            <dd id="rantaAutomaticEnabled">—</dd>
 
-    <p id="rantaHeatingReason" class="ranta-muted">
-        Odotetaan tietoja.
-    </p>
-</div>
+            <dt>Lämmitysraja</dt>
+            <dd>+3 °C</dd>
 
-<dl>
-    <dt>Pakkashälytys</dt>
-    <dd id="rantaFrostAlarm">—</dd>
-</dl>
+            <dt>Automaattinen lämmitys</dt>
+            <dd id="rantaAutoRequest">—</dd>
+        </dl>
 
-<hr class="ranta-divider">
+        <div class="ranta-buttons">
+            <button id="rantaEnableAutomatic" type="button" disabled>
+                Ota automatiikka käyttöön
+            </button>
 
-<h3>Automaattinen jäätymissuoja</h3>
+            <button id="rantaDisableAutomatic" type="button" disabled>
+                Poista automatiikka käytöstä
+            </button>
+        </div>
 
-<dl>
-    <dt>Automatiikka</dt>
-    <dd id="rantaAutomaticEnabled">—</dd>
+        <p id="rantaAutomaticWarning" class="ranta-warning" hidden>
+            Automaattinen jäätymissuoja ei ole käytössä.
+            Lämmitin ei käynnisty automaattisesti lämpötilan laskiessa.
+        </p>
 
-    <dt>Lämmitysraja</dt>
-    <dd>+3 °C</dd>
+        <hr class="ranta-divider">
 
-    <dt>Automaattinen lämmitys</dt>
-    <dd id="rantaAutoRequest">—</dd>
-</dl>
+        <h3>Etäohjaus</h3>
 
-<div class="ranta-buttons">
-    <button id="rantaEnableAutomatic" type="button" disabled>
-        Ota automatiikka käyttöön
-    </button>
+        <dl>
+            <dt>Etälämmitys</dt>
+            <dd id="rantaRemoteRequest">—</dd>
+        </dl>
 
-    <button id="rantaDisableAutomatic" type="button" disabled>
-        Poista automatiikka käytöstä
-    </button>
-</div>
+        <div class="ranta-buttons">
+            <button id="rantaRequestHeat" type="button" disabled>
+                Käynnistä etälämmitys
+            </button>
 
-<p id="rantaAutomaticWarning"
-   class="ranta-warning"
-   hidden>
-    Automaattinen jäätymissuoja ei ole käytössä.
-    Lämmitin ei käynnisty automaattisesti lämpötilan laskiessa.
-</p>
+            <button id="rantaReturnToAuto" type="button" disabled>
+                Lopeta etälämmitys
+            </button>
+        </div>
 
-<hr class="ranta-divider">
+        <p id="rantaCommandStatus" role="status"></p>
 
-<h3>Etäohjaus</h3>
-
-<dl>
-    <dt>Etälämmitys</dt>
-    <dd id="rantaRemoteRequest">—</dd>
-</dl>
-
-<div class="ranta-buttons">
-    <button id="rantaRequestHeat" type="button" disabled>
-        Käynnistä etälämmitys
-    </button>
-
-    <button id="rantaReturnToAuto" type="button" disabled>
-        Lopeta etälämmitys
-    </button>
-</div>
-
-<p id="rantaCommandStatus" role="status"></p>
-
-<hr class="ranta-divider">
+        <hr class="ranta-divider">
         <section aria-labelledby="rantaWeatherTitle">
             <h3 id="rantaWeatherTitle">Sääennuste</h3>
             <p id="rantaWeatherLocation"></p>
@@ -522,6 +518,12 @@
 
     </section>
 
+    <section class="card" style="margin-top: 24px" aria-labelledby="unoTitle">
+        <h2 id="unoTitle">UNO – fyysinen anturi</h2>
+        <p>Grove-anturin huonemittaus. Ei ohjaa saunojen simulaatioita.</p>
+        <p class="value" id="unoValues">—</p>
+        <p id="unoStatus" role="status">Odotetaan UNOn mittauksia.</p>
+    </section>
 
 
     <div class="control-section">
@@ -593,17 +595,16 @@
 
     <div class="profile-section">
 
-       <h2>Sauna user profiles</h2>
+        <h2>Sauna user profiles</h2>
 
-<label for="profileSauna">Select sauna</label>
+        <label for="profileSauna">Select sauna</label>
 
-<select id="profileSauna" onchange="changeProfileSauna()"
-        style="padding: 8px; margin-bottom: 15px;">
-    <option value="koti">Kotisauna</option>
-    <option value="ranta">Rantasauna</option>
-</select>
+        <select id="profileSauna" onchange="changeProfileSauna()" style="padding: 8px; margin-bottom: 15px;">
+            <option value="koti">Kotisauna</option>
+            <option value="ranta">Rantasauna</option>
+        </select>
 
-<div id="profileList"></div>
+        <div id="profileList"></div>
 
         <h3>Create or edit profile</h3>
 
@@ -845,6 +846,7 @@
     <script src="/control.js"></script>
     <script src="/ranta.js"></script>
     <script src="/ranta-weather-ui.js"></script>
+    <script src="/uno-ui.js"></script>
 </body>
 
 </html>

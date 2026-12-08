@@ -4,6 +4,10 @@ const mqtt = require("mqtt");
 let latestStatus = null;
 let lastReceived = 0;
 
+const UNO_TOPIC = "sauna/test/uno";
+let latestUnoReading = null;
+let lastUnoReceived = 0;
+
 const host = process.env.MQTT_HOST || "localhost";
 const port = process.env.MQTT_PORT || "1883";
 const username = process.env.MQTT_USERNAME || "mqttuser";
@@ -24,10 +28,36 @@ client.on("offline", () => {
 client.on("connect", () => {
     console.log("Web server connected to MQTT!");
 
-    client.subscribe("sauna/status");
+    client.subscribe(["sauna/status", UNO_TOPIC]);
 });
 
 client.on("message", (topic, message) => {
+   if (topic === UNO_TOPIC) {
+  try {
+    const data = JSON.parse(message.toString());
+
+    if (
+      data?.mode !== "physical" ||
+      !Number.isFinite(data.temperature) ||
+      !Number.isFinite(data.humidity) ||
+      data.humidity < 0 ||
+      data.humidity > 100
+    ) {
+      return;
+    }
+
+    lastUnoReceived = Date.now();
+    latestUnoReading = {
+      temperature: data.temperature,
+      humidity: data.humidity,
+      received_at: new Date(lastUnoReceived).toISOString(),
+    };
+  } catch {
+    console.warn("UNO: virheellinen MQTT-viesti ohitettu.");
+  }
+
+  return;
+}
     if (topic === "sauna/status") {
         try {
             latestStatus = JSON.parse(message.toString());
@@ -56,5 +86,18 @@ function getStatus() {
         online: true
     };
 }
+function getUnoReading() {
+  let status = "live";
 
-module.exports = { getStatus };
+  if (!client.connected) {
+    status = "mqtt_offline";
+  } else if (!latestUnoReading) {
+    status = "waiting";
+  } else if (Date.now() - lastUnoReceived > 15_000) {
+    status = "stale";
+  }
+
+  return { status, reading: latestUnoReading };
+}
+
+module.exports = { getStatus, getUnoReading };

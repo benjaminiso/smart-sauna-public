@@ -611,6 +611,11 @@ app.get("/api/status", (req, res) => {
     res.json(saunaMqtt.getStatus());
 });
 
+app.get("/api/uno/latest", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json(saunaMqtt.getUnoReading());
+});
+
 // =============================
 // SAUNA ON/OFF STATE
 // =============================

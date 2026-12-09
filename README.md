@@ -10,6 +10,7 @@ Kopioi asetuspohja, täytä paikalliset tunnukset, lataa .env jokaisessa termina
 
 Kun Mosquitto on käynnissä ja projektin riippuvuudet on asennettu, aja jokaisessa uudessa Debian-terminaalissa projektin juuressa:
 
+cd ~/smart-sauna-public
 set -a
 . ./.env
 set +a
@@ -17,6 +18,19 @@ set +a
 Tämä lataa oman .env-tiedostosi arvot terminaalista käynnistyville ohjelmille. Lataa näin vain itse luomasi tai tarkistamasi tiedosto, koska Bash tulkitsee sen komentotiedostona. Jos käytät Python-virtuaaliympäristöä, aktivoi se Python-terminaaleissa.
 
 Käynnistä palvelut omissa terminaaleissaan:
+Järjestys	Komento
+1			python3 mqtt-server/ingestor.py
+2			node web/server.js
+3			python3 mqtt-server/profile_bridge.py
+4			python3 mqtt-server/readiness.py
+5			python3 mqtt-server/simulator.py
+6			python3 mqtt-server/ranta_simulator.py
+7           python3 mqtt-server/ranta_status_bridge.py
+
+
+
+
+Vanhajärjestys:
 Järjestys	Komento
 1			node web/server.js
 2			python3 mqtt-server/ingestor.py

@@ -68,15 +68,15 @@
     targetTemperature.textContent =
       Number.isFinite(readiness?.target_temperature)
         ? numberFormat.format(
-            readiness.target_temperature
-          ) + " °C"
+          readiness.target_temperature
+        ) + " °C"
         : "—";
 
     targetHumidity.textContent =
       Number.isFinite(readiness?.target_humidity)
         ? numberFormat.format(
-            readiness.target_humidity
-          ) + " %"
+          readiness.target_humidity
+        ) + " %"
         : "—";
 
     switch (readiness?.state) {
@@ -149,32 +149,28 @@
       heater,
       heaterOn === true ? "● PÄÄLLÄ"
         : heaterOn === false ? "● POIS PÄÄLTÄ"
-        : "● TILA EI TIEDOSSA",
+          : "● TILA EI TIEDOSSA",
       heaterOn === true ? "active"
         : heaterOn === false ? "inactive"
-        : "warning"
+          : "warning"
     );
 
     // Reason for heating
 
-    if (heaterOn == null) {
-      heatingReason.textContent =
-        "Lämmittimen tilaa ei voida vahvistaa.";
+    if (!protection) {
+      heatingReason.textContent = "Lämmittimen tilaa ei saatu palvelimelta.";
+    } else if (heaterOn == null) {
+      heatingReason.textContent = "Lämmitystarvetta ei voida arvioida: ei tuoretta mittausta.";
     } else if (autoHeating && remote) {
-      heatingReason.textContent =
-        "Lämmityksen syy: automatiikka ja etäohjaus";
+      heatingReason.textContent = "Lämmityspyyntö: mittaus alle +3 °C ja etäpyyntö aktiivinen.";
     } else if (autoHeating) {
-      heatingReason.textContent =
-        "Lämmityksen syy: automatiikka";
+      heatingReason.textContent = "Lämmityspyyntö: paikallinen mittaus on alle +3 °C.";
     } else if (remote) {
-      heatingReason.textContent =
-        "Lämmityksen syy: etäohjaus";
+      heatingReason.textContent = "Lämmityspyyntö: käyttäjän etäpyyntö.";
     } else if (automatic === false) {
-      heatingReason.textContent =
-        "Automaattinen lämmitys poistettu käytöstä.";
+      heatingReason.textContent = "Automaattinen jäätymissuoja on pois käytöstä.";
     } else {
-      heatingReason.textContent =
-        "Ei lämmitystarvetta.";
+      heatingReason.textContent = "Ei lämmityspyyntöä: paikallinen mittaus on vähintään +3 °C.";
     }
 
     // Frost alarm
@@ -183,10 +179,10 @@
       frostAlarm,
       alarm === true ? "PAKKASHÄLYTYS"
         : alarm === false ? "Ei hälytystä"
-        : "Ei arvioitavissa",
+          : "Ei arvioitavissa",
       alarm === true ? "error"
         : alarm === false ? "success"
-        : "warning"
+          : "warning"
     );
 
     // Automatic protection setting
@@ -195,10 +191,10 @@
       automaticEnabled,
       automatic === true ? "Käytössä"
         : automatic === false ? "Pois käytöstä"
-        : "Ei tiedossa",
+          : "Ei tiedossa",
       automatic === true ? "success"
         : automatic === false ? "inactive"
-        : "warning"
+          : "warning"
     );
 
     automaticWarning.hidden = automatic !== false;
@@ -221,10 +217,10 @@
       remoteRequest,
       remote === true ? "Aktiivinen"
         : remote === false ? "Ei aktiivinen"
-        : "Ei tiedossa",
+          : "Ei tiedossa",
       remote === true ? "active"
         : remote === false ? "inactive"
-        : "warning"
+          : "warning"
     );
 
     updateButtons();

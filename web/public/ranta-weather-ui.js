@@ -3,6 +3,8 @@
   const average = document.getElementById("rantaWeatherAverage");
   const fetched = document.getElementById("rantaWeatherFetched");
   const status = document.getElementById("rantaWeatherStatus");
+  const frostOutlook = document.getElementById("rantaFrostOutlook");
+
 
   const numberFormat = new Intl.NumberFormat("fi-FI", {
     minimumFractionDigits: 1,
@@ -43,6 +45,20 @@
       }
 
       const weather = await response.json();
+
+      const outlook = weather.frost_outlook;
+      const frostAt = Date.parse(outlook?.first_frost_at);
+
+      if (outlook?.status === "warning" && Number.isFinite(frostAt)) {
+        frostOutlook.textContent =
+          `Pakkasennakko: alle 0 °C seuraavan 6 tunnin aikana. ` +
+          `Ensimmäinen pakkaslukema: ${dateTimeFormat.format(frostAt)} Suomen aikaa.`;
+      } else if (outlook?.status === "clear") {
+        frostOutlook.textContent = "Pakkasennakko: ei pakkasta seuraavan 6 tunnin ennustetunneilla.";
+      } else {
+        frostOutlook.textContent = "Pakkasennakko: ajantasaista ennustetta ei ole riittävästi.";
+      }
+
       const forecast = weather.forecast;
       const value = forecast?.average_temperature_c;
       const fetchedAt = Date.parse(forecast?.fetched_at);
@@ -71,11 +87,14 @@
 
       showStatus(
         weather.message ??
-          `Keskiarvo laskettiin hakuhetkellä ${forecast?.hours_used ?? 0} ennustetunnista.`,
+        `Keskiarvo laskettiin hakuhetkellä ${forecast?.hours_used ?? 0} ennustetunnista.`,
         color
       );
 
     } catch {
+
+      frostOutlook.textContent = "Pakkasennakko: tietoa ei saatu palvelimelta.";
+
       showStatus(
         "Ennustetietoa ei saatu palvelimelta. Näkyvät tiedot voivat olla vanhoja.",
         "error"

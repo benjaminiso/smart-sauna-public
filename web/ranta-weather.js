@@ -23,6 +23,38 @@ const localDate = new Intl.DateTimeFormat("sv-SE", {
 let status = "waiting";
 let lastForecast = null;
 let nextAttemptAt = null;
+let forecastHours = new Map();
+
+function getFrostOutlook(now) {
+  const unavailable = { status: "unavailable", first_frost_at: null };
+
+  if (status !== "ok" || !lastForecast) return unavailable;
+
+  // Lyhyt lisäaika normaalin päivityksen valmistumiselle.
+  if (now - Date.parse(lastForecast.fetched_at) > REFRESH_INTERVAL_MS + 30_000) {
+    return unavailable;
+  }
+
+  const HOUR_MS = 3_600_000;
+  const firstHour = (Math.floor(now / HOUR_MS) + 1) * HOUR_MS;
+  let missing = false;
+
+  for (let i = 0; i < 6; i++) {
+    const hour = firstHour + i * HOUR_MS;
+    const temperature = forecastHours.get(hour);
+
+    if (!Number.isFinite(temperature)) {
+      missing = true;
+    } else if (temperature < 0) {
+      return { status: "warning", first_frost_at: new Date(hour).toISOString() };
+    }
+  }
+
+  // Vajaa ennuste ei riitä sanomaan, ettei pakkasta ole tiedossa.
+  return missing
+    ? unavailable
+    : { status: "clear", first_frost_at: null };
+}
 
 function getWeather() {
   const isFromToday = lastForecast?.date === localDate.format(Date.now());
@@ -32,6 +64,7 @@ function getWeather() {
     location: "Kokkola (esimerkkipaikka)",
     timezone: TIME_ZONE,
     forecast: lastForecast,
+    frost_outlook: getFrostOutlook(Date.now()),
     stale: lastForecast !== null && (status === "error" || !isFromToday),
     next_attempt_at: nextAttemptAt,
     message: status === "error"
@@ -85,6 +118,13 @@ async function refreshWeather() {
       if (hour >= now && localDate.format(hour) === today) {
         sum += temperatures[i];
         count++;
+      }
+    }
+
+    forecastHours = new Map();
+    for (let i = 0; i < times.length; i++) {
+      if (Number.isFinite(times[i]) && Number.isFinite(temperatures[i])) {
+        forecastHours.set(times[i] * 1000, temperatures[i]);
       }
     }
 

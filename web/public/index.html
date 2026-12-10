@@ -362,12 +362,14 @@
         #rantaCommandStatus {
             min-height: 20px;
         }
+
         #saunaNav {
             display: flex;
             flex-wrap: wrap;
             gap: 8px;
             margin-bottom: 24px;
         }
+
         #saunaNav a {
             color: white;
             border: 1px solid #555;
@@ -375,16 +377,29 @@
             padding: 8px 14px;
             text-decoration: none;
         }
+
         #saunaNav a[aria-current="page"] {
             background: orange;
             color: #161616;
             border-color: orange;
             font-weight: bold;
         }
-        .overview a { color: lightskyblue; }
-        .uno-summary { margin-top: 16px; }
-        .uno-summary .value { font-size: 1.5rem; }
-        [data-view][hidden] { display: none; }
+
+        .overview a {
+            color: lightskyblue;
+        }
+
+        .uno-summary {
+            margin-top: 16px;
+        }
+
+        .uno-summary .value {
+            font-size: 1.5rem;
+        }
+
+        [data-view][hidden] {
+            display: none;
+        }
     </style>
 </head>
 
@@ -418,28 +433,28 @@
 
     <div data-view="koti">
 
-    <p id="status">Waiting for measurements...</p>
+        <p id="status">Waiting for measurements...</p>
 
-    <h2>Kotisauna</h2>
+        <h2>Kotisauna</h2>
 
-    <div class="dashboard">
+        <div class="dashboard">
 
-        <div class="card">
-            <h2>Temperature</h2>
-            <div class="value" id="temperature">--</div>
+            <div class="card">
+                <h2>Temperature</h2>
+                <div class="value" id="temperature">--</div>
+            </div>
+
+            <div class="card">
+                <h2>Humidity</h2>
+                <div class="value" id="humidity">--</div>
+            </div>
+
+            <div class="card">
+                <h2>Mode</h2>
+                <div id="mode">--</div>
+            </div>
+
         </div>
-
-        <div class="card">
-            <h2>Humidity</h2>
-            <div class="value" id="humidity">--</div>
-        </div>
-
-        <div class="card">
-            <h2>Mode</h2>
-            <div id="mode">--</div>
-        </div>
-
-    </div>
 
 
     </div>
@@ -566,6 +581,21 @@
             </dl>
             <p id="rantaWeatherStatus" role="status">Odotetaan sääennustetta.</p>
             <p id="rantaFrostOutlook">Pakkasennakko: odotetaan tietoa.</p>
+            <details id="forecastDemo" class="ranta-heater-box">
+                <summary>Ennustedemo – kokeile päätöksentekoa</summary>
+                <p>Kuvitteellinen ennuste. Ei muuta jäätymissuojan asetuksia eikä ohjaa lämmitintä.</p>
+
+                <label for="forecastDemoScenario">Valitse kuuden tunnin ennuste:</label>
+                <select id="forecastDemoScenario">
+                    <option value="mild">Leuto sää</option>
+                    <option value="frost">Pakkanen lähestyy</option>
+                    <option value="missing">Ennuste puuttuu</option>
+                </select>
+
+                <p id="forecastDemoHours"></p>
+                <p><strong id="forecastDemoDecision" role="status">—</strong></p>
+                <p id="forecastDemoReason"></p>
+            </details>
         </section>
 
     </section>
@@ -579,129 +609,129 @@
 
 
     <div data-view="koti">
-    <div class="control-section">
+        <div class="control-section">
 
-        <h2>Sauna control</h2>
+            <h2>Sauna control</h2>
 
-        <div id="saunaState" class="unknown">
-            Loading sauna state...
-        </div>
-
-        <button id="saunaOnButton" disabled>
-            Turn ON
-        </button>
-
-        <button id="saunaOffButton" disabled>
-            Turn OFF
-        </button>
-
-        <p id="controlMessage">
-            Connecting to backend...
-        </p>
-
-    </div>
-    <div class="readiness-section">
-
-        <h2>Sauna readiness</h2>
-
-        <p id="readyProfile">
-            Active profile: --
-        </p>
-
-        <h1 id="readyMessage">
-            Waiting for sauna data...
-        </h1>
-
-        <p id="readyTemperature">
-            Temperature: --
-        </p>
-
-        <p id="readyHumidity">
-            Humidity: --
-        </p>
-
-        <p id="readyConnection">
-            Connecting...
-        </p>
-
-    </div>
-
-    <div class="charts">
-
-        <div class="chart-card">
-            <h2>Temperature history</h2>
-
-            <div class="chart-container">
-                <canvas id="temperatureChart"></canvas>
+            <div id="saunaState" class="unknown">
+                Loading sauna state...
             </div>
+
+            <button id="saunaOnButton" disabled>
+                Turn ON
+            </button>
+
+            <button id="saunaOffButton" disabled>
+                Turn OFF
+            </button>
+
+            <p id="controlMessage">
+                Connecting to backend...
+            </p>
+
+        </div>
+        <div class="readiness-section">
+
+            <h2>Sauna readiness</h2>
+
+            <p id="readyProfile">
+                Active profile: --
+            </p>
+
+            <h1 id="readyMessage">
+                Waiting for sauna data...
+            </h1>
+
+            <p id="readyTemperature">
+                Temperature: --
+            </p>
+
+            <p id="readyHumidity">
+                Humidity: --
+            </p>
+
+            <p id="readyConnection">
+                Connecting...
+            </p>
+
         </div>
 
-        <div class="chart-card">
-            <h2>Humidity history</h2>
+        <div class="charts">
 
-            <div class="chart-container">
-                <canvas id="humidityChart"></canvas>
+            <div class="chart-card">
+                <h2>Temperature history</h2>
+
+                <div class="chart-container">
+                    <canvas id="temperatureChart"></canvas>
+                </div>
             </div>
-        </div>
 
-    </div>
+            <div class="chart-card">
+                <h2>Humidity history</h2>
 
-    <div class="profile-section">
-
-        <h2>Sauna user profiles</h2>
-
-        <label for="profileSauna">Select sauna</label>
-
-        <select id="profileSauna" onchange="changeProfileSauna()" style="padding: 8px; margin-bottom: 15px;">
-            <option value="koti">Kotisauna</option>
-            <option value="ranta" hidden disabled>Rantasauna</option>
-        </select>
-
-        <div id="profileList"></div>
-
-        <h3>Create or edit profile</h3>
-
-        <label>Profile name</label>
-        <input type="text" id="profileName" placeholder="Enter name">
-
-        <label>Preferred temperature (°C)</label>
-        <input type="number" id="targetTemperature" min="20" max="100" value="75" step="any" required>
-
-        <label>Preferred humidity (%)</label>
-        <input type="number" id="targetHumidity" min="0" max="100" value="40" step="any" required>
-
-        <div class="profile-buttons">
-
-            <button onclick="saveProfile()">
-                Save profile
-            </button>
-
-            <button onclick="newProfile()">
-                New profile
-            </button>
-
-            <button onclick="deleteProfile()">
-                Delete profile
-            </button>
+                <div class="chart-container">
+                    <canvas id="humidityChart"></canvas>
+                </div>
+            </div>
 
         </div>
 
-    </div>
+        <div class="profile-section">
 
-    <h2>Recent measurements</h2>
+            <h2>Sauna user profiles</h2>
 
-    <table>
-        <thead>
-            <tr>
-                <th>Temperature</th>
-                <th>Humidity</th>
-                <th>Mode</th>
-                <th>Time (UTC)</th>
-            </tr>
-        </thead>
+            <label for="profileSauna">Select sauna</label>
 
-        <tbody id="measurements"></tbody>
-    </table>
+            <select id="profileSauna" onchange="changeProfileSauna()" style="padding: 8px; margin-bottom: 15px;">
+                <option value="koti">Kotisauna</option>
+                <option value="ranta" hidden disabled>Rantasauna</option>
+            </select>
+
+            <div id="profileList"></div>
+
+            <h3>Create or edit profile</h3>
+
+            <label>Profile name</label>
+            <input type="text" id="profileName" placeholder="Enter name">
+
+            <label>Preferred temperature (°C)</label>
+            <input type="number" id="targetTemperature" min="20" max="100" value="75" step="any" required>
+
+            <label>Preferred humidity (%)</label>
+            <input type="number" id="targetHumidity" min="0" max="100" value="40" step="any" required>
+
+            <div class="profile-buttons">
+
+                <button onclick="saveProfile()">
+                    Save profile
+                </button>
+
+                <button onclick="newProfile()">
+                    New profile
+                </button>
+
+                <button onclick="deleteProfile()">
+                    Delete profile
+                </button>
+
+            </div>
+
+        </div>
+
+        <h2>Recent measurements</h2>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Temperature</th>
+                    <th>Humidity</th>
+                    <th>Mode</th>
+                    <th>Time (UTC)</th>
+                </tr>
+            </thead>
+
+            <tbody id="measurements"></tbody>
+        </table>
     </div>
 
     <script>
@@ -902,6 +932,7 @@
     <script src="/ranta-weather-ui.js"></script>
     <script src="/uno-ui.js"></script>
     <script src="/views.js"></script>
+    <script src="/forecast-demo.js"></script>
 </body>
 
 </html>

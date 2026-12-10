@@ -1,3 +1,17 @@
+Uusin pika-ohje:
+Demon pikakäynnistys Debianilla
+Vaatii tmuxin, paikallisen .env-tiedoston ja mqtt-server/ranta_status_bridge.py-tiedoston. Aja projektin juuressa:
+
+bash start-demo.sh && tmux attach -t lampoaly
+
+Vaihda ikkunaa: Ctrl+B, sitten N. Irrota istunnosta sammuttamatta palveluita: Ctrl+B, sitten D. Jos SSH katkeaa, palaa komennolla tmux attach -t lampoaly. Pysäytä kaikki demo-ohjelmat komennolla tmux kill-session -t lampoaly. VM:n uudelleenkäynnistyksen jälkeen aja pikakäynnistys uudelleen.
+
+
+
+
+
+
+
 ( TL;DR: 
 1. Kopioi .env.example → .env
 2. Täytä omat tunnukset
@@ -28,7 +42,7 @@ Järjestys	Komento
 7           python3 mqtt-server/ranta_status_bridge.py
 
 
-
+_______________________________________________________
 
 Vanhajärjestys:
 Järjestys	Komento

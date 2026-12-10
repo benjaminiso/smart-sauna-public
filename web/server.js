@@ -130,8 +130,8 @@ app.use(express.static(
 
 // Get latest measurement
 function getMeasurementSauna(req) {
-  const saunaId = req.query.sauna ?? "koti";
-  return saunaId === "koti" || saunaId === "ranta" ? saunaId : null;
+    const saunaId = req.query.sauna ?? "koti";
+    return saunaId === "koti" || saunaId === "ranta" ? saunaId : null;
 }
 
 // Tallennetaan vain palvelimen muistiin. Uudelleenkäynnistys palauttaa automatiikan.
@@ -139,104 +139,112 @@ let rantaRemoteRequest = false;
 let rantaAutomaticEnabled = true;
 
 const rantaSettingsPath = path.join(
-  __dirname, "..", "database", "ranta-settings.json"
+    __dirname, "..", "database", "ranta-settings.json"
 );
 
 try {
-  const settings = JSON.parse(
-    fs.readFileSync(rantaSettingsPath, "utf8")
-  );
+    const settings = JSON.parse(
+        fs.readFileSync(rantaSettingsPath, "utf8")
+    );
 
-  if (typeof settings.automatic_enabled === "boolean") {
-    rantaAutomaticEnabled = settings.automatic_enabled;
-  }
+    if (typeof settings.automatic_enabled === "boolean") {
+        rantaAutomaticEnabled = settings.automatic_enabled;
+    }
 } catch (error) {
-  if (error.code !== "ENOENT") {
-    console.warn("Rantasaunan asetuksia ei voitu lukea:", error.message);
-  }
+    if (error.code !== "ENOENT") {
+        console.warn("Rantasaunan asetuksia ei voitu lukea:", error.message);
+    }
 }
 
 app.get("/api/ranta/weather", (req, res) => {
-  res.set("Cache-Control", "no-store");
-  res.json(rantaWeather.getWeather());
+    res.set("Cache-Control", "no-store");
+    res.json(rantaWeather.getWeather());
 });
 
 app.put("/api/ranta/pipe-heater", (req, res) => {
-  const requested = req.body?.remote_requested;
+    const requested = req.body?.remote_requested;
 
-  if (typeof requested !== "boolean") {
-    return res.status(400).json({ error: "remote_requested pitää olla true tai false." });
-  }
+    if (typeof requested !== "boolean") {
+        return res.status(400).json({ error: "remote_requested pitää olla true tai false." });
+    }
 
-  rantaRemoteRequest = requested;
-  res.json({ remote_requested: rantaRemoteRequest });
+    rantaRemoteRequest = requested;
+    res.json({ remote_requested: rantaRemoteRequest });
 });
 app.put("/api/ranta/frost-protection", (req, res) => {
-  const enabled = req.body?.automatic_enabled;
+    const enabled = req.body?.automatic_enabled;
 
-  if (typeof enabled !== "boolean") {
-    return res.status(400).json({
-      error: "automatic_enabled pitää olla true tai false."
-    });
-  }
+    if (typeof enabled !== "boolean") {
+        return res.status(400).json({
+            error: "automatic_enabled pitää olla true tai false."
+        });
+    }
 
-  try {
-    fs.writeFileSync(
-      rantaSettingsPath + ".tmp",
-      JSON.stringify({
-        automatic_enabled: enabled
-      }, null, 2)
-    );
+    try {
+        fs.writeFileSync(
+            rantaSettingsPath + ".tmp",
+            JSON.stringify({
+                automatic_enabled: enabled
+            }, null, 2)
+        );
 
-    fs.renameSync(
-      rantaSettingsPath + ".tmp",
-      rantaSettingsPath
-    );
+        fs.renameSync(
+            rantaSettingsPath + ".tmp",
+            rantaSettingsPath
+        );
 
-    rantaAutomaticEnabled = enabled;
+        rantaAutomaticEnabled = enabled;
 
-    res.json({
-      automatic_enabled: rantaAutomaticEnabled
-    });
-  } catch (error) {
-    console.error("Asetusten tallennus epäonnistui:", error);
+        res.json({
+            automatic_enabled: rantaAutomaticEnabled
+        });
+    } catch (error) {
+        console.error("Asetusten tallennus epäonnistui:", error);
 
-    res.status(500).json({
-      error: "Asetusten tallennus epäonnistui."
-    });
-  }
+        res.status(500).json({
+            error: "Asetusten tallennus epäonnistui."
+        });
+    }
 });
 function getRantaFrostProtection(reading) {
-  const savedAt = typeof reading.timestamp === "string"
-    ? Date.parse(reading.timestamp.replace(" ", "T") + "Z")
-    : NaN;
+    const outlook = rantaWeather.getWeather().frost_outlook?.status;
 
-  if (
-    !Number.isFinite(reading.temperature) ||
-    !Number.isFinite(savedAt) ||
-    Date.now() - savedAt > 15_000
-  ) {
+    const weatherRequest = !rantaAutomaticEnabled ? null
+        : outlook === "clear" ? null
+            : outlook === "warning" ? "forecast_frost"
+                : "forecast_unavailable";
+    const savedAt = typeof reading.timestamp === "string"
+        ? Date.parse(reading.timestamp.replace(" ", "T") + "Z")
+        : NaN;
+
+    if (
+        !Number.isFinite(reading.temperature) ||
+        !Number.isFinite(savedAt) ||
+        Date.now() - savedAt > 15_000
+    ) {
+        return {
+            state: "unknown",
+            automatic_enabled: rantaAutomaticEnabled,
+            heating_requested: null,
+            frost_alarm: null,
+            remote_requested: rantaRemoteRequest,
+            weather_request: weatherRequest,
+            heater_on: null,
+        };
+    }
+
+    const automaticRequest =
+        rantaAutomaticEnabled && reading.temperature < 3;
+
     return {
-      state: "unknown",
-      automatic_enabled: rantaAutomaticEnabled,
-      heating_requested: null,
-      frost_alarm: null,
-      remote_requested: rantaRemoteRequest,
-      heater_on: null,
+        state: "automatic",
+        automatic_enabled: rantaAutomaticEnabled,
+        heating_requested: automaticRequest,
+        remote_requested: rantaRemoteRequest,
+        weather_request: weatherRequest,
+        heater_on: automaticRequest || weatherRequest !== null || rantaRemoteRequest,
+        frost_alarm: reading.temperature < 0,
     };
-  }
-
-  const automaticRequest =
-    rantaAutomaticEnabled && reading.temperature < 3;
-
-  return {
-    state: "automatic",
-    automatic_enabled: rantaAutomaticEnabled,
-    heating_requested: automaticRequest,
-    remote_requested: rantaRemoteRequest,
-    heater_on: automaticRequest || rantaRemoteRequest,
-    frost_alarm: reading.temperature < 0,
-  };
 }
 
 
@@ -315,71 +323,71 @@ function getRantaReadiness(reading, profile) {
 }
 
 app.get("/api/latest", (req, res) => {
-  const saunaId = getMeasurementSauna(req);
-  if (saunaId === null) {
-    return res.status(400).json({ error: "Saunan pitää olla koti tai ranta." });
-  }
+    const saunaId = getMeasurementSauna(req);
+    if (saunaId === null) {
+        return res.status(400).json({ error: "Saunan pitää olla koti tai ranta." });
+    }
 
-  db.get(
-    "SELECT * FROM measurements WHERE sauna_id = ? ORDER BY id DESC LIMIT 1",
-    [saunaId],
-    (err, row) => {
-      if (err) {
-        return res.status(500).json({ error: err.message });
-      }
-      if (saunaId === "ranta") {
-        return db.get(
-          "SELECT * FROM profiles WHERE active = 1 AND sauna_id = 'ranta'",
-          (profileErr, profile) => {
-            if (profileErr) {
-              console.error(profileErr.message);
+    db.get(
+        "SELECT * FROM measurements WHERE sauna_id = ? ORDER BY id DESC LIMIT 1",
+        [saunaId],
+        (err, row) => {
+            if (err) {
+                return res.status(500).json({ error: err.message });
+            }
+            if (saunaId === "ranta") {
+                return db.get(
+                    "SELECT * FROM profiles WHERE active = 1 AND sauna_id = 'ranta'",
+                    (profileErr, profile) => {
+                        if (profileErr) {
+                            console.error(profileErr.message);
 
-              return res.json({
-                ...(row || {}),
-                frost_protection: getRantaFrostProtection(row || {}),
-                readiness: {
-                  state: "error",
-                  ready: false,
-                  message: "Profile service unavailable"
-                }
-              });
+                            return res.json({
+                                ...(row || {}),
+                                frost_protection: getRantaFrostProtection(row || {}),
+                                readiness: {
+                                    state: "error",
+                                    ready: false,
+                                    message: "Profile service unavailable"
+                                }
+                            });
+                        }
+
+                        return res.json({
+                            ...(row || {}),
+                            frost_protection: getRantaFrostProtection(row || {}),
+                            readiness: getRantaReadiness(
+                                row || {},
+                                profile
+                            )
+                        });
+                    }
+                );
             }
 
-            return res.json({
-              ...(row || {}),
-              frost_protection: getRantaFrostProtection(row || {}),
-              readiness: getRantaReadiness(
-                row || {},
-                profile
-              )
-            });
-          }
-        );
-      }
-
-      res.json(row || {});
-    }
-  );
+            res.json(row || {});
+        }
+    );
 });
 
 
 // Get latest 20 measurements
 app.get("/api/measurements", (req, res) => {
-  const saunaId = getMeasurementSauna(req);
-  if (saunaId === null) {
-    return res.status(400).json({ error: "Saunan pitää olla koti tai ranta." });
-  }
-
-  db.all(
-    "SELECT * FROM measurements WHERE sauna_id = ? ORDER BY id DESC LIMIT 20",
-    [saunaId],
-    (err, rows) => {
-      if (err) {
-        return res.status(500).json({ error: err.message });
-      }
-      res.json(rows);
+    const saunaId = getMeasurementSauna(req);
+    if (saunaId === null) {
+        return res.status(400).json({ error: "Saunan pitää olla koti tai ranta." });
     }
-  );
+
+    db.all(
+        "SELECT * FROM measurements WHERE sauna_id = ? ORDER BY id DESC LIMIT 20",
+        [saunaId],
+        (err, rows) => {
+            if (err) {
+                return res.status(500).json({ error: err.message });
+            }
+            res.json(rows);
+        }
+    );
 });
 
 
@@ -612,8 +620,8 @@ app.get("/api/status", (req, res) => {
 });
 
 app.get("/api/uno/latest", (req, res) => {
-  res.set("Cache-Control", "no-store");
-  res.json(saunaMqtt.getUnoReading());
+    res.set("Cache-Control", "no-store");
+    res.json(saunaMqtt.getUnoReading());
 });
 
 // =============================

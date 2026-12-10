@@ -157,6 +157,12 @@
 
     // Reason for heating
 
+    const weatherReason = protection?.weather_request === "forecast_frost"
+      ? "Ennakkolämmityspyyntö: ennusteessa on pakkasta."
+      : protection?.weather_request === "forecast_unavailable"
+        ? "Varalämmityspyyntö: ajantasaista sääennustetta ei ole."
+        : "";
+
     if (!protection) {
       heatingReason.textContent = "Lämmittimen tilaa ei saatu palvelimelta.";
     } else if (heaterOn == null) {
@@ -171,6 +177,15 @@
       heatingReason.textContent = "Automaattinen jäätymissuoja on pois käytöstä.";
     } else {
       heatingReason.textContent = "Ei lämmityspyyntöä: paikallinen mittaus on vähintään +3 °C.";
+    }
+
+    if (weatherReason) {
+      heatingReason.textContent = [
+        weatherReason,
+        autoHeating ? "Myös paikallinen mittaus on alle +3 °C." : "",
+        remote ? "Myös etäpyyntö on aktiivinen." : "",
+        heaterOn == null ? "Lämmittimen tilaa ei voida vahvistaa." : "",
+      ].filter(Boolean).join(" ");
     }
 
     // Frost alarm

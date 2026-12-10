@@ -362,12 +362,61 @@
         #rantaCommandStatus {
             min-height: 20px;
         }
+        #saunaNav {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 24px;
+        }
+        #saunaNav a {
+            color: white;
+            border: 1px solid #555;
+            border-radius: 8px;
+            padding: 8px 14px;
+            text-decoration: none;
+        }
+        #saunaNav a[aria-current="page"] {
+            background: orange;
+            color: #161616;
+            border-color: orange;
+            font-weight: bold;
+        }
+        .overview a { color: lightskyblue; }
+        .uno-summary { margin-top: 16px; }
+        .uno-summary .value { font-size: 1.5rem; }
+        [data-view][hidden] { display: none; }
     </style>
 </head>
 
 <body>
 
-    <h1>Smart Sauna</h1>
+    <h1>LämpöÄly</h1>
+    <nav id="saunaNav" aria-label="Saunanäkymät">
+        <a href="#koti">Kotisauna</a>
+        <a href="#yleiskatsaus">Yleiskatsaus</a>
+        <a href="#ranta">Rantasauna</a>
+    </nav>
+
+    <section data-view="yleiskatsaus" class="overview">
+        <h2>Yleiskatsaus</h2>
+        <div class="dashboard">
+            <div class="card">
+                <h3>Kotisauna</h3>
+                <p id="overviewHomeState">Odotetaan tilaa…</p>
+                <p id="overviewHomeTemperature">Odotetaan mittausta…</p>
+                <a href="#koti">Avaa Kotisauna</a>
+            </div>
+            <div class="card">
+                <h3>Rantasaunan hälytykset</h3>
+                <p>Pakkashälytys: <strong id="overviewFrostAlarm">—</strong></p>
+                <p id="overviewRantaStatus">Odotetaan mittausta…</p>
+                <p id="overviewForecast">Odotetaan sääennustetta…</p>
+                <a href="#ranta">Avaa Rantasauna</a>
+            </div>
+        </div>
+    </section>
+
+    <div data-view="koti">
 
     <p id="status">Waiting for measurements...</p>
 
@@ -393,7 +442,9 @@
     </div>
 
 
-    <section class="card ranta-card" aria-labelledby="rantaTitle">
+    </div>
+
+    <section data-view="ranta" class="card ranta-card" aria-labelledby="rantaTitle">
         <h2 id="rantaTitle">Rantasauna</h2>
         <p>Puukiuas – ei etäohjausta</p>
         <dl>
@@ -408,7 +459,7 @@
         <hr class="ranta-divider">
 
 
-        <section aria-labelledby="rantaReadinessTitle">
+        <section hidden aria-labelledby="rantaReadinessTitle">
             <h3 id="rantaReadinessTitle">Saunan valmius</h3>
 
             <dl>
@@ -519,7 +570,7 @@
 
     </section>
 
-    <section class="card" style="margin-top: 24px" aria-labelledby="unoTitle">
+    <section data-view="yleiskatsaus" class="card uno-summary" aria-labelledby="unoTitle">
         <h2 id="unoTitle">UNO – fyysinen anturi</h2>
         <p>Grove-anturin huonemittaus. Ei ohjaa saunojen simulaatioita.</p>
         <p class="value" id="unoValues">—</p>
@@ -527,6 +578,7 @@
     </section>
 
 
+    <div data-view="koti">
     <div class="control-section">
 
         <h2>Sauna control</h2>
@@ -602,7 +654,7 @@
 
         <select id="profileSauna" onchange="changeProfileSauna()" style="padding: 8px; margin-bottom: 15px;">
             <option value="koti">Kotisauna</option>
-            <option value="ranta">Rantasauna</option>
+            <option value="ranta" hidden disabled>Rantasauna</option>
         </select>
 
         <div id="profileList"></div>
@@ -650,6 +702,7 @@
 
         <tbody id="measurements"></tbody>
     </table>
+    </div>
 
     <script>
 
@@ -848,6 +901,7 @@
     <script src="/ranta.js"></script>
     <script src="/ranta-weather-ui.js"></script>
     <script src="/uno-ui.js"></script>
+    <script src="/views.js"></script>
 </body>
 
 </html>

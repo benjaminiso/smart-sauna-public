@@ -8,6 +8,7 @@
     mild: [5, 4, 3, 2, 1, 0],
     frost: [4, 3, 1, -1, -2, -3],
     missing: [],
+    offline: [],
   };
 
   function renderDemo() {
@@ -15,10 +16,17 @@
     const firstFrost = temperatures.findIndex(value => value < 0);
 
     if (temperatures.length !== 6) {
-      hours.textContent = "Ei tuntiennustetta.";
-      decision.textContent = "Ennakkolämmitystarve: ei arvioitavissa";
+      const fetchFailed = scenario.value === "offline";
+
+      hours.textContent = fetchFailed
+        ? "Simuloitu häiriö: sääpalvelua ei tavoiteta."
+        : "Ei käyttökelpoista tuntiennustetta.";
+
+      decision.textContent = "Simuloitu varalämmityspyyntö: KYLLÄ";
       decision.className = "status-warning";
-      reason.textContent = "Ennuste puuttuu. Demo ei anna lämmityspyyntöä.";
+      reason.textContent =
+        "Säätilannetta ei voida varmistaa. Varalämmitystä pyydetään, " +
+        "kunnes käytössä on käyttökelpoinen ennuste.";
       return;
     }
 
